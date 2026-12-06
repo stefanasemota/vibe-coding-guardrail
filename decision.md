@@ -4,6 +4,12 @@ Reverse-chronological ledger (newest at top, oldest at bottom) of all architectu
 
 ---
 
+### [06.12.2026] - Enforce Deterministic ADR Writes in `Stop` Hook (`hooks/adr_check.py`)
+- **Origin:** Human Request
+- **Context:** Agents exited the 3-Stage Loop twice without prepending an ADR to `decision.md`. An inversion audit found two root causes: `hooks/adr_check.py` short-circuited to `allow` whenever `decision.md` was unmodified in `git status --porcelain` (blind to untouched `decision.md`, committed branch changes, and whitespace-only edits), and `skills/vibe-coder/SKILL.md` was missing Stage 3 step 2 after v2.0 compression.
+- **Decision:** Upgraded `hooks/adr_check.py` (wired to `Stop` in `hooks.json`) to detect tracked source changes across both the working tree and `<merge-base>..HEAD`, require a newly added `[DD.MM.YYYY]` ADR heading in `decision.md` when changes exceed the trivial threshold (`VIBE_CODER_ADR_MIN_LINES`, default `5`), emit a terse `stderr` diagnostic alongside Antigravity's `{"decision": "continue", "reason": "..."}` rejection payload, and support clean escape hatches (`NO_ADR:` marker in prompt/commit, `VIBE_CODER_NO_ADR=1`, trivial diffs, Stage 1 `docs/feature/*/plan.md` edits, and `continuationActive`). Restored Stage 3 step 2 in `skills/vibe-coder/SKILL.md`, synced `Architecture.md`, and added zero-dependency unit tests in `tests/test_guardrail.py`.
+- **Impact:** `hooks/adr_check.py`, `skills/vibe-coder/SKILL.md`, `Architecture.md`, `tests/test_guardrail.py`, `docs/feature/adr-stop-gate/plan.md`, `decision.md`.
+
 ### [27.11.2026] - Vendor `caveman` and `caveman-compress` Skills (Apache-2.0) with Guardrail Exemptions
 - **Origin:** Human Request
 - **Context:** Users wanted optional token-saving terse response mode (`caveman`) and local natural-language file compression (`caveman-compress`) bundled directly into the v2.0 Antigravity plugin without introducing external CLI/proxy binaries, telemetry, or compressed/degraded governance artifacts.

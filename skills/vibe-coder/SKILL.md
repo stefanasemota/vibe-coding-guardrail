@@ -24,6 +24,7 @@ description: Orchestrate a lean 3-Stage development loop across any repository w
 
 ### Stage 3 — Audit & PR
 1. Run defensive security and hygiene checks (`aos-check-for-security-issues`) on staged/modified files.
+2. Prepend a reverse-chronological `[DD.MM.YYYY]` ADR entry (`Origin`, `Context`, `Decision`, `Impact`) to `decision.md` (enforced deterministically by the `Stop` hook on non-trivial source changes), commit with Conventional Commits, push the isolated branch, and open a Draft PR (`gh pr create --draft`).
 3. Output a concise summary (**Delivered**, **Modified Files**, **Test Status**, **Next Steps**) and append the **Session Termination** footer.
 
 ---

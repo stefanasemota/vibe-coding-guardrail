@@ -430,6 +430,131 @@ class TestAdrCheckHook(unittest.TestCase):
             res_good = adr_check.evaluate_stop({"cwd": str(repo), "continuationActive": False})
             self.assertEqual(res_good["decision"], "allow")
 
+    def test_stop_hook_blocks_source_changes_without_adr_and_passes_once_added(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp), default_branch="main")
+            initial_adr = (
+                "# Decision Log\n\n"
+                "### [01.12.2026] - Initial Architecture\n"
+                "- **Origin:** Human Request\n"
+                "- **Context:** Initial setup\n"
+                "- **Decision:** Bootstrap repo\n"
+                "- **Impact:** app.py\n"
+            )
+            (repo / "decision.md").write_text(initial_adr, encoding="utf-8")
+            (repo / "app.py").write_text("def hello():\n    return 'hi'\n", encoding="utf-8")
+            _git(repo, "add", "decision.md", "app.py")
+            _git(repo, "commit", "-m", "chore: seed decision log and app")
+            _git(repo, "checkout", "-b", "feature/adr-gate-test")
+
+            # Non-trivial source edit (> 5 lines) without touching decision.md -> block + stderr
+            (repo / "app.py").write_text(
+                "def hello(name: str = 'world') -> str:\n"
+                "    cleaned = name.strip()\n"
+                "    if not cleaned:\n"
+                "        cleaned = 'world'\n"
+                "    greeting = f'hello, {cleaned}!'\n"
+                "    return greeting\n",
+                encoding="utf-8",
+            )
+            proc_block = subprocess.run(
+                [sys.executable, str(HOOKS_DIR / "adr_check.py")],
+                input=json.dumps({"cwd": str(repo), "continuationActive": False, "terminationReason": "NO_TOOL_CALL"}),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=True,
+                timeout=10,
+            )
+            res_block = json.loads(proc_block.stdout)
+            self.assertEqual(res_block["decision"], "continue")
+            self.assertIn("decision.md", res_block["reason"])
+            self.assertIn("decision.md", proc_block.stderr)
+
+            # Whitespace-only touch to decision.md (no new ADR heading) -> still block
+            (repo / "decision.md").write_text(initial_adr + "\n", encoding="utf-8")
+            res_ws = adr_check.evaluate_stop({"cwd": str(repo), "continuationActive": False})
+            self.assertEqual(res_ws["decision"], "continue")
+
+            # Commit source change without ADR -> still block via branch delta check
+            (repo / "decision.md").write_text(initial_adr, encoding="utf-8")
+            _git(repo, "add", "app.py")
+            _git(repo, "commit", "-m", "feat: expand hello greeting")
+            res_committed_no_adr = adr_check.evaluate_stop({"cwd": str(repo), "continuationActive": False})
+            self.assertEqual(res_committed_no_adr["decision"], "continue")
+
+            # Prepend valid new ADR -> allow
+            updated_adr = (
+                "# Decision Log\n\n"
+                "### [06.12.2026] - Parameterize Greeting\n"
+                "- **Origin:** Human Request\n"
+                "- **Context:** Needed customizable greeting.\n"
+                "- **Decision:** Added name argument with fallback.\n"
+                "- **Impact:** app.py, decision.md\n\n"
+                "### [01.12.2026] - Initial Architecture\n"
+                "- **Origin:** Human Request\n"
+                "- **Context:** Initial setup\n"
+                "- **Decision:** Bootstrap repo\n"
+                "- **Impact:** app.py\n"
+            )
+            (repo / "decision.md").write_text(updated_adr, encoding="utf-8")
+            res_pass = adr_check.evaluate_stop({"cwd": str(repo), "continuationActive": False})
+            self.assertEqual(res_pass["decision"], "allow")
+
+    def test_stop_hook_escape_hatches_and_exemptions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp), default_branch="main")
+            (repo / "decision.md").write_text(
+                "### [01.12.2026] - Seed\n"
+                "- **Origin:** Human Request\n"
+                "- **Context:** C\n"
+                "- **Decision:** D\n"
+                "- **Impact:** I\n",
+                encoding="utf-8",
+            )
+            (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
+            _git(repo, "add", "decision.md", "app.py")
+            _git(repo, "commit", "-m", "chore: seed")
+            _git(repo, "checkout", "-b", "fix/typo")
+
+            # 1. Planning-only file (Stage 1 pause) -> allow
+            plan_path = repo / "docs" / "feature" / "demo" / "plan.md"
+            plan_path.parent.mkdir(parents=True, exist_ok=True)
+            plan_path.write_text("# Plan\n" + ("line\n" * 20), encoding="utf-8")
+            _git(repo, "add", str(plan_path))
+            self.assertEqual(
+                adr_check.evaluate_stop({"cwd": str(repo), "continuationActive": False})["decision"],
+                "allow",
+            )
+
+            # 2. Trivial diff (<= 5 lines changed) -> allow
+            (repo / "app.py").write_text("x = 2\n", encoding="utf-8")
+            self.assertEqual(
+                adr_check.evaluate_stop({"cwd": str(repo), "continuationActive": False})["decision"],
+                "allow",
+            )
+
+            # 3. Non-trivial diff with explicit NO_ADR: in user input -> allow
+            (repo / "app.py").write_text("\n".join(f"v{i} = {i}" for i in range(10)) + "\n", encoding="utf-8")
+            self.assertEqual(
+                adr_check.evaluate_stop({"cwd": str(repo), "continuationActive": False})["decision"],
+                "continue",
+            )
+            self.assertEqual(
+                adr_check.evaluate_stop(
+                    {"cwd": str(repo), "continuationActive": False, "lastUserInput": "NO_ADR: formatting only"}
+                )["decision"],
+                "allow",
+            )
+
+            # 4. Non-trivial committed diff with NO_ADR: in commit message -> allow
+            _git(repo, "add", "app.py")
+            _git(repo, "commit", "-m", "style: reformat app\n\nNO_ADR: formatting only")
+            self.assertEqual(
+                adr_check.evaluate_stop({"cwd": str(repo), "continuationActive": False})["decision"],
+                "allow",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
