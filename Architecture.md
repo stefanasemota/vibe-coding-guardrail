@@ -37,7 +37,7 @@
 | **`hooks.json`** | `hooks.json` | Native Antigravity lifecycle hook registry (`SessionStart`, `PreToolUse`, `Stop`). |
 | **`session_start.py`** | `hooks/session_start.py` | 100% local, read-only branch check at startup (no `git fetch` or `.git/` writes). |
 | **`branch_guard.py`** | `hooks/branch_guard.py` | Deterministically blocks `git commit`/`git push` on `main`/`master` and `--no-verify`. |
-| **`adr_check.py`** | `hooks/adr_check.py` | Validates reverse-chronological `[DD.MM.YYYY]` ADRs and required fields when `decision.md` changes. |
+| **`adr_check.py`** | `hooks/adr_check.py` | Blocks exit when non-trivial tracked source changes lack a new `[DD.MM.YYYY]` ADR in `decision.md` (with `NO_ADR:` and trivial-diff escape hatches) and validates reverse-chronological format. |
 | **`rules/AGENTS.md`** | `rules/AGENTS.md` | Concise repo-level workflow and Conventional Commits rules (symlinked to root `AGENTS.md`). |
 | **`vibe-coder`** | `skills/vibe-coder/SKILL.md` | Compressed 3-Stage Orchestrator with a single configurable gate (`pause` vs `advisory`). |
 | **`aos-vibecode`** | `skills/aos-vibecode/SKILL.md` | Implements approved plans in atomic `<= 50`-line micro-patches with per-patch verification. |
