@@ -1,6 +1,6 @@
 # 🛡️ Vibe Coding Guardrail (`vibe-coder`)
 
-[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](https://github.com/stefanasemota/vibe-coding-guardrail)
+[![Version](https://img.shields.io/badge/version-2.1.0-blue.svg)](https://github.com/stefanasemota/vibe-coding-guardrail)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)](https://github.com/stefanasemota/vibe-coding-guardrail)
 [![Python](https://img.shields.io/badge/Python-3.9%2B%20stdlib--only-3776AB?logo=python&logoColor=white)]()
@@ -62,7 +62,7 @@ See [`Architecture.md`](Architecture.md) for the full v2.0 diagram and repositor
    ```text
    Run aos-audit-project: audit this repository against Architecture.md and ask which optimizations to apply.
    ```
-6. **`aos-vibecode-update`** — Plugin updater, on-demand `git fetch --prune` + merged branch cleanup, and project `AGENTS.md` sync:
+6. **`aos-vibecode-update`** — Plugin updater, on-demand `git fetch --prune` + merged branch cleanup, safe `node_modules` cleanup, and project `AGENTS.md` sync:
    ```text
    /aos-vibecode-update
    ```

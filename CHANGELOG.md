@@ -4,6 +4,18 @@ All notable changes to **Vibe Coding Guardrail** are documented in this file. Da
 
 ---
 
+## [2.1.0] - 12.12.2026
+
+### Added
+- **On-Demand `node_modules` Cleanup (`aos-vibecode-update`):**
+  - Added zero-dependency Python helper `skills/aos-vibecode-update/scripts/clean_node_modules.py` to scan single projects (root + workspace subdirectories, pruning nested `node_modules/**/node_modules`) and multi-repo parent folders.
+  - Enforces real-directory + sibling `package.json` checks, warns/skips when active JS/TS dev processes reference the folder, stays strictly dry-run in `--advisory` mode or without explicit confirmation (defaulting to `No`), and reports total disk space freed with lockfile-specific restore commands (`npm ci`, `pnpm install`, `yarn install`, `bun install`).
+- **Read-Only Stale Unmerged Branch Reporter (`aos-vibecode-update`):**
+  - Added zero-dependency Python helper `skills/aos-vibecode-update/scripts/check_stale_branches.py` to report local and remote unmerged branches older than `--days` (default `30`) as a strictly dry-run report without auto-deleting.
+- **Deterministic ADR `Stop` Gate & Vendored Compression Skills:**
+  - Enforced `[DD.MM.YYYY]` ADR writes on non-trivial tracked source changes in `hooks/adr_check.py`.
+  - Bundled Apache-2.0 `caveman` and `caveman-compress` skills (100% local, zero telemetry) with explicit guardrail exemptions.
+
 ## [2.0.0] - 27.11.2026
 
 ### Changed
