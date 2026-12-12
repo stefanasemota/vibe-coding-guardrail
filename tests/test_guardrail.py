@@ -131,7 +131,7 @@ class TestSingleSourceOfTruth(unittest.TestCase):
         unknown_fields = set(plugin_data.keys()) - ALLOWED_PLUGIN_FIELDS
         self.assertEqual(unknown_fields, set(), f"Unknown plugin.json fields: {unknown_fields}")
         self.assertEqual(plugin_data["name"], "vibe-coding-guardrail")
-        self.assertEqual(plugin_data["version"], "2.2.0")
+        self.assertEqual(plugin_data["version"], "2.2.1")
 
         desc = plugin_data["description"]
         self.assertRegex(
@@ -732,6 +732,90 @@ class TestCleanNodeModules(unittest.TestCase):
             self.assertFalse((repo / ".next").exists())
             self.assertFalse((repo / ".firebase").exists())
             self.assertTrue((repo / "orphan" / ".next").is_dir())
+
+    def test_firebase_monorepo_with_and_without_firebase_json_and_node_modules_target(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            # Case 1: With firebase.json, --targets node_modules must still find nested .firebase/*/functions/node_modules
+            repo_with = Path(tmp) / "with-fb"
+            repo_with.mkdir()
+            _git(repo_with, "init", "-b", "main")
+            (repo_with / "firebase.json").write_text('{"hosting":{}}\n', encoding="utf-8")
+            (repo_with / "package.json").write_text('{"name":"with-fb"}\n', encoding="utf-8")
+            fb_fn = repo_with / ".firebase" / "prod-site" / "functions"
+            (fb_fn / ".next").mkdir(parents=True)
+            (fb_fn / ".next" / "BUILD_ID").write_text("1\n", encoding="utf-8")
+            (fb_fn / "node_modules").mkdir(parents=True)
+            (fb_fn / "node_modules" / "pkg.js").write_text("x" * 1024, encoding="utf-8")
+
+            nm_only = clean_node_modules.scan_node_modules(
+                repo_with, check_processes=False, targets="node_modules"
+            )
+            self.assertEqual(
+                [str(e.path.relative_to(repo_with.resolve())) for e in nm_only],
+                [".firebase/prod-site/functions/node_modules"],
+            )
+
+            all_entries = clean_node_modules.scan_node_modules(
+                repo_with, check_processes=False, targets="all"
+            )
+            # .firebase is matched once (no double-counting of nested .next or node_modules)
+            self.assertEqual(
+                [str(e.path.relative_to(repo_with.resolve())) for e in all_entries],
+                [".firebase"],
+            )
+
+            # Case 2: Without firebase.json and without functions/package.json
+            repo_no_fb = Path(tmp) / "no-fb-json"
+            repo_no_fb.mkdir()
+            _git(repo_no_fb, "init", "-b", "main")
+            (repo_no_fb / "package.json").write_text('{"name":"no-fb"}\n', encoding="utf-8")
+            fb_fn2 = repo_no_fb / ".firebase" / "staging" / "functions"
+            (fb_fn2 / ".next").mkdir(parents=True)
+            (fb_fn2 / ".next" / "trace").write_text("a" * 512, encoding="utf-8")
+            (fb_fn2 / "node_modules").mkdir(parents=True)
+            (fb_fn2 / "node_modules" / "mod.js").write_text("b" * 512, encoding="utf-8")
+
+            entries_no_fb = clean_node_modules.scan_node_modules(
+                repo_no_fb, check_processes=False, targets="all"
+            )
+            self.assertEqual(
+                [str(e.path.relative_to(repo_no_fb.resolve())) for e in entries_no_fb],
+                [".firebase"],
+            )
+            deleted, skipped = clean_node_modules.delete_entries(entries_no_fb, force=False)
+            self.assertEqual(len(deleted), 1)
+            self.assertEqual(skipped, [])
+            self.assertFalse((repo_no_fb / ".firebase").exists())
+
+    def test_lock_check_avoids_false_positives_and_matches_real_dev_servers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "app"
+            app.mkdir()
+            app_str = str(app.resolve())
+            fake_ps = [
+                ("101", f"zsh -c python3 /plugins/clean_node_modules.py {app_str} --delete --yes"),
+                ("102", f"/usr/local/bin/node /ide/tsserver.js --project {app_str}"),
+                ("103", f"/usr/local/bin/node {app_str}-v2/server.js"),
+                ("104", f"/usr/local/bin/node {app_str}/server.js"),
+                ("105", f"/usr/bin/env firebase emulators:start --config {app_str}/firebase.json"),
+            ]
+            filtered = [(pid, cmd) for pid, cmd in fake_ps if clean_node_modules._is_dev_server_command(cmd)]
+            pids, labels = clean_node_modules.find_locking_processes(app, filtered)
+            self.assertEqual(pids, ("104", "105"))
+            self.assertTrue(any("104" in lbl and "node" in lbl for lbl in labels))
+            self.assertTrue(any("105" in lbl and "firebase" in lbl for lbl in labels))
+
+    def test_dir_size_bytes_deduplicates_hardlinks_and_uses_allocated_blocks(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            nm = Path(tmp) / "node_modules"
+            nm.mkdir()
+            f1 = nm / "a.js"
+            f1.write_bytes(b"x" * 8192)
+            f2 = nm / "b.js"
+            os.link(f1, f2)
+            st = f1.lstat()
+            expected = (st.st_blocks * 512) if hasattr(st, "st_blocks") else st.st_size
+            self.assertEqual(clean_node_modules.dir_size_bytes(nm), expected)
 
 
 class TestCheckStaleBranches(unittest.TestCase):
