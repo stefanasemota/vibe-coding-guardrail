@@ -44,12 +44,13 @@ Reclaim disk space safely using the bundled zero-dependency helper (`scripts/cle
    python3 "<plugin-root>/skills/aos-vibecode-update/scripts/clean_node_modules.py" "<target-dir>"
    ```
 2. **Safety & Guardrails:**
-   - Matches **real directories only** (never follows symlinks) with a valid sibling anchor (`package.json` for `node_modules` and `.next`; `firebase.json` for `.firebase`).
-   - Checks for active dev servers/emulators/processes referencing the project path (`node`, `next`, `vite`, `firebase`, etc.) and warns clearly (skipping locked folders unless explicitly forced after stopping the process).
+   - Matches **real directories only** (never follows symlinks) with a valid anchor (`package.json` or `.firebase` build context for `node_modules` and `.next`; sibling/ancestor `firebase.json` or Firebase cache markers for `.firebase`).
+   - Checks for active dev servers/emulators (`node`, `next`, `vite`, `firebase`, etc.) by executable basename and path boundary (excluding IDE/language-server helpers and the cleaner itself) and warns with exact PID + command (skipping locked folders with explicit reason unless `--force` is passed).
+   - Sizes use **allocated disk blocks** (`st_blocks * 512`, deduplicating hardlinks) to match `du`/Finder/DiskLens on APFS (note: APFS copy-on-write clones shared with external stores may reduce net volume free-space delta).
    - **Unattended `advisory` mode:** Pass `--advisory`. Never delete silently — only report reclaimable size as a dry-run.
    - **Interactive mode:** Present the matched path(s), category (`node_modules`, `.next`, `.firebase`), size, last-modified date/age, and any active process warnings. Prompt for **explicit human confirmation** before deleting, defaulting to **No** unless the user confirms or explicitly requested cleanup (e.g., `"clean node_modules and build caches"`).
 3. **Confirmed Deletion & Reclaim Summary:**
-   - Only after explicit confirmation, delete and print total disk space freed plus the exact restore/rebuild command (`package-lock.json` -> `npm ci`, `pnpm-lock.yaml` -> `pnpm install`, `yarn.lock` -> `yarn install`, `bun.lockb`/`bun.lock` -> `bun install`; `.next` -> `<pm> run build`/`<pm> build`; `.firebase` -> `firebase deploy (rebuilt automatically)`):
+   - Uses permanent removal (`shutil.rmtree`, not macOS Trash), verifies each path no longer exists on disk before counting it toward freed space, logs any skipped paths with exact reasons, and prints total space freed plus the exact restore/rebuild command (`package-lock.json` -> `npm ci`, `pnpm-lock.yaml` -> `pnpm install`, `yarn.lock` -> `yarn install`, `bun.lockb`/`bun.lock` -> `bun install`; `.next` -> `<pm> run build`/`<pm> build`; `.firebase` -> `firebase deploy (rebuilt automatically)`):
    ```bash
    python3 "<plugin-root>/skills/aos-vibecode-update/scripts/clean_node_modules.py" "<target-dir>" --delete --yes
    ```

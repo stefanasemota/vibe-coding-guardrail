@@ -4,6 +4,12 @@ Reverse-chronological ledger (newest at top, oldest at bottom) of all architectu
 
 ---
 
+### [12.12.2026] - Fix `.firebase`/`.next` Traversal, Lock-Check False Positives & APFS Block Sizing in `clean_node_modules.py`
+- **Origin:** Human Request
+- **Context:** Auditing `skills/aos-vibecode-update/scripts/clean_node_modules.py` revealed five root causes behind missed `.firebase/*/functions/.next` & `functions/node_modules` caches and disk-usage discrepancies: (1) `.firebase` was pruned even under `--targets node_modules`, hiding `.firebase/*/functions/node_modules`; (2) `.firebase/` without a sibling `firebase.json` at the exact level and `.firebase/*/functions/.next` without a sibling `package.json` were skipped; (3) `list_running_dev_processes()` matched `"node"` as a substring of `clean_node_modules.py` in its parent shell and IDE/language-server processes, while `find_locking_pids()` lacked path-boundary matching, causing false-positive skips; (4) `delete_entries()` counted deleted size without verifying `not entry.path.exists()` post-`rmtree`; and (5) `dir_size_bytes()` summed logical `st_size` without hardlink deduplication instead of POSIX/APFS allocated blocks (`st_blocks * 512`).
+- **Decision:** Updated `clean_node_modules.py` to prune `.firebase` only when `.firebase` itself is matched (`include_caches`), support ancestor `firebase.json` and Firebase cache markers (`functions`/`hosting`/`hosting.*.cache`) plus `.firebase` build context for nested `.next`/`node_modules`, match dev processes by executable basename + path-boundary regex (excluding self/parent PIDs and IDE helpers, with PID + command in skip logs), verify post-`rmtree` non-existence before counting freed space, and compute allocated disk blocks (`st_blocks * 512`) with `(st_dev, st_ino)` hardlink deduplication. Synced `skills/aos-vibecode-update/SKILL.md` and added regression tests in `tests/test_guardrail.py`.
+- **Impact:** `skills/aos-vibecode-update/scripts/clean_node_modules.py`, `skills/aos-vibecode-update/SKILL.md`, `tests/test_guardrail.py`, `decision.md`.
+
 ### [12.12.2026] - Extend `aos-vibecode-update` Cleanup to Next.js (`.next`) and Firebase (`.firebase`) Build Caches
 - **Origin:** Human Request
 - **Context:** Next.js and Firebase projects accumulate large generated build caches (`.next`, `.firebase`, `.firebase/*/functions/.next`) alongside `node_modules` that consume significant disk space across repositories.
