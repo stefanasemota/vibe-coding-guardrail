@@ -62,7 +62,7 @@ See [`Architecture.md`](Architecture.md) for the full v2.0 diagram and repositor
    ```text
    Run aos-audit-project: audit this repository against Architecture.md and ask which optimizations to apply.
    ```
-6. **`aos-vibecode-update`** — Plugin updater, on-demand `git fetch --prune` + merged branch cleanup, safe `node_modules` cleanup, and project `AGENTS.md` sync:
+6. **`aos-vibecode-update`** — Plugin updater, on-demand `git fetch --prune` + merged branch cleanup + stale branch reporting, safe `node_modules` / `.next` / `.firebase` build cache cleanup, and project `AGENTS.md` sync:
    ```text
    /aos-vibecode-update
    ```
