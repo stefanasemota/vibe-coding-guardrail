@@ -4,6 +4,14 @@ All notable changes to **Vibe Coding Guardrail** are documented in this file. Da
 
 ---
 
+## [2.2.1] - 12.12.2026
+
+### Fixed
+- **Firebase/Next.js Cache Cleanup & APFS Sizing (`aos-vibecode-update`):**
+  - Fixed `.firebase` traversal pruning so `--targets node_modules` still descends to clean `.firebase/*/functions/node_modules`, and supported ancestor `firebase.json`, Firebase cache markers (`functions`/`hosting`/`hosting.*.cache`), and `.firebase` build context for nested `.next`/`node_modules`.
+  - Fixed active-process lock-check false positives (matching executable basename + path boundary, excluding self/parent PIDs and IDE helpers, and logging exact PID + command on skips).
+  - Verified post-`shutil.rmtree` non-existence before counting freed space and switched `dir_size_bytes()` to POSIX/APFS allocated blocks (`st_blocks * 512`) with `(st_dev, st_ino)` hardlink deduplication.
+
 ## [2.2.0] - 12.12.2026
 
 ### Added

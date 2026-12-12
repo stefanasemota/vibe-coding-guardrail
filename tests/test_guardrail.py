@@ -131,7 +131,7 @@ class TestSingleSourceOfTruth(unittest.TestCase):
         unknown_fields = set(plugin_data.keys()) - ALLOWED_PLUGIN_FIELDS
         self.assertEqual(unknown_fields, set(), f"Unknown plugin.json fields: {unknown_fields}")
         self.assertEqual(plugin_data["name"], "vibe-coding-guardrail")
-        self.assertEqual(plugin_data["version"], "2.2.0")
+        self.assertEqual(plugin_data["version"], "2.2.1")
 
         desc = plugin_data["description"]
         self.assertRegex(
