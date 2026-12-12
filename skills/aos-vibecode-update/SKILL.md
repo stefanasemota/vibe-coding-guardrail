@@ -26,6 +26,10 @@ Remote network operations and branch deletions live here (never at `SessionStart
    git branch --merged main | grep -Ev '^\*|^\s*(main|master|development|develop)$' | xargs -r git branch -d
    ```
 3. List merged **remote** (`origin/*`) branches (excluding `HEAD` and protected branches) and **prompt for explicit human confirmation** before deleting (`git push origin --delete <branch>`). Skip remote deletion in unattended `advisory` runs.
+4. Report **unmerged stale branches** older than a threshold (default `30` days, strictly **dry-run only** — never auto-deleted in interactive or `advisory` mode) across the current repo or all git repos in a parent folder:
+   ```bash
+   python3 "<plugin-root>/skills/aos-vibecode-update/scripts/check_stale_branches.py" "<target-dir>" --days 30
+   ```
 
 ---
 

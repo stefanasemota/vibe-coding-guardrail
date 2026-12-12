@@ -4,11 +4,11 @@ Reverse-chronological ledger (newest at top, oldest at bottom) of all architectu
 
 ---
 
-### [12.12.2026] - Add On-Demand `node_modules` Cleanup Step to `aos-vibecode-update`
+### [12.12.2026] - Add On-Demand `node_modules` Cleanup & Stale Unmerged Branch Reporting to `aos-vibecode-update`
 - **Origin:** Human Request
-- **Context:** JavaScript/TypeScript repositories and monorepo workspaces accumulate large `node_modules` directories across projects, but ad-hoc deletion risks following symlinks, deleting non-package directories, interrupting active dev servers, or running unattended in `advisory` mode.
-- **Decision:** Added Section 3 (`On-Demand node_modules Cleanup`) to `skills/aos-vibecode-update/SKILL.md` backed by a zero-dependency Python helper (`skills/aos-vibecode-update/scripts/clean_node_modules.py`). The helper scans single repositories (root + workspace subdirs, pruning nested `node_modules/**/node_modules`) and multi-repo parent folders, enforces real-directory + sibling `package.json` checks, warns on active JS/TS dev processes, stays strictly dry-run in `--advisory` mode or without explicit human confirmation (defaulting to No), and prints total space freed plus lockfile-specific restore commands (`npm ci`, `pnpm install`, `yarn install`, `bun install`). Synced `README.md`, `Architecture.md`, and added unit tests in `tests/test_guardrail.py`.
-- **Impact:** `skills/aos-vibecode-update/SKILL.md`, `skills/aos-vibecode-update/scripts/clean_node_modules.py`, `README.md`, `Architecture.md`, `tests/test_guardrail.py`, `decision.md`.
+- **Context:** JavaScript/TypeScript repositories and monorepo workspaces accumulate large `node_modules` directories across projects, while unmerged stale branches (>30 days old) accumulate silently without visibility. Ad-hoc deletion risks following symlinks, deleting non-package directories, interrupting active dev servers, or losing unmerged work.
+- **Decision:** Added Section 3 (`On-Demand node_modules Cleanup`) and Section 2 step 4 (dry-run stale unmerged branch reporting) to `skills/aos-vibecode-update/SKILL.md`, backed by two zero-dependency Python helpers: `skills/aos-vibecode-update/scripts/clean_node_modules.py` (single-repo + multi-repo scan, real-directory + sibling `package.json` checks, active JS/TS dev-process warnings, strict `--advisory` dry-run, explicit confirmation defaulting to No, and lockfile-specific restore commands) and `skills/aos-vibecode-update/scripts/check_stale_branches.py` (strictly read-only dry-run report of local/remote unmerged branches >= `--days`, default `30`, never auto-deleting). Synced `README.md`, `Architecture.md`, and added unit tests in `tests/test_guardrail.py`.
+- **Impact:** `skills/aos-vibecode-update/SKILL.md`, `skills/aos-vibecode-update/scripts/clean_node_modules.py`, `skills/aos-vibecode-update/scripts/check_stale_branches.py`, `README.md`, `Architecture.md`, `tests/test_guardrail.py`, `decision.md`.
 
 ### [06.12.2026] - Enforce Deterministic ADR Writes in `Stop` Hook (`hooks/adr_check.py`)
 - **Origin:** Human Request

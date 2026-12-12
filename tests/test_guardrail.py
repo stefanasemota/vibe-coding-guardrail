@@ -25,6 +25,7 @@ for _path in (HOOKS_DIR, UPDATE_SCRIPTS_DIR):
 
 import adr_check  # noqa: E402
 import branch_guard  # noqa: E402
+import check_stale_branches  # noqa: E402
 import clean_node_modules  # noqa: E402
 import session_start  # noqa: E402
 
@@ -671,6 +672,7 @@ class TestCleanNodeModules(unittest.TestCase):
         )
         for token in (
             "clean_node_modules.py",
+            "check_stale_branches.py",
             "package.json",
             "symlinks",
             "--advisory",
@@ -680,6 +682,74 @@ class TestCleanNodeModules(unittest.TestCase):
             "bun install",
         ):
             self.assertIn(token, skill_text, f"aos-vibecode-update/SKILL.md missing '{token}'")
+
+
+class TestCheckStaleBranches(unittest.TestCase):
+    """Tests for skills/aos-vibecode-update/scripts/check_stale_branches.py."""
+
+    def test_reports_only_unmerged_stale_branches_and_never_deletes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp), default_branch="main")
+
+            # Old unmerged branch (45 days ago relative to fixed now_ts)
+            now_ts = 1_800_000_000
+            old_ts = now_ts - (45 * 86400)
+            recent_ts = now_ts - (5 * 86400)
+
+            _git(repo, "checkout", "-b", "feature/stale-experiment")
+            (repo / "stale.txt").write_text("wip\n", encoding="utf-8")
+            _git(repo, "add", "stale.txt")
+            env_old = os.environ.copy()
+            env_old.update(
+                {
+                    "GIT_AUTHOR_NAME": "Test User",
+                    "GIT_AUTHOR_EMAIL": "test@example.com",
+                    "GIT_COMMITTER_NAME": "Test User",
+                    "GIT_COMMITTER_EMAIL": "test@example.com",
+                    "GIT_AUTHOR_DATE": f"{old_ts} +0000",
+                    "GIT_COMMITTER_DATE": f"{old_ts} +0000",
+                }
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-m", "wip: old experiment"],
+                env=env_old,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=True,
+            )
+
+            # Recent unmerged branch (5 days ago) -> should NOT be flagged
+            _git(repo, "checkout", "main")
+            _git(repo, "checkout", "-b", "feature/fresh-work")
+            (repo / "fresh.txt").write_text("fresh\n", encoding="utf-8")
+            _git(repo, "add", "fresh.txt")
+            env_recent = env_old.copy()
+            env_recent["GIT_AUTHOR_DATE"] = f"{recent_ts} +0000"
+            env_recent["GIT_COMMITTER_DATE"] = f"{recent_ts} +0000"
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-m", "feat: fresh work"],
+                env=env_recent,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=True,
+            )
+
+            _git(repo, "checkout", "main")
+            stale = check_stale_branches.find_stale_unmerged_branches(
+                repo, min_age_days=30, now_ts=float(now_ts)
+            )
+            self.assertEqual([b.name for b in stale], ["feature/stale-experiment"])
+            self.assertEqual(stale[0].age_days, 45)
+            self.assertEqual(stale[0].scope, "local")
+
+            # Verify branch was NOT deleted (strictly dry-run)
+            branches_out = _git(repo, "branch", "--list", "feature/stale-experiment").stdout
+            self.assertIn("feature/stale-experiment", branches_out)
+
+            report = check_stale_branches.format_report(stale, 30)
+            self.assertIn("feature/stale-experiment", report)
+            self.assertIn("45d ago", report)
+            self.assertIn("never auto-deleted", report)
 
 
 if __name__ == "__main__":

@@ -44,7 +44,7 @@
 | **`aos-verify`** | `skills/aos-verify/SKILL.md` | Stack-aware static analysis, 3-point audit, unit tests, and build verification. |
 | **`aos-check-for-security-issues`** | `skills/aos-check-for-security-issues/SKILL.md` | Defensive security audit for secrets, `.gitignore`, server/client boundaries, and CVEs. |
 | **`aos-audit-project`** | `skills/aos-audit-project/SKILL.md` | Audits repository structure/metadata and generates `aos-audit.md` (`pause` or `advisory`). |
-| **`aos-vibecode-update`** | `skills/aos-vibecode-update/SKILL.md` | Updates the plugin, runs on-demand `git fetch --prune` + merged branch cleanup, safe `node_modules` cleanup (`scripts/clean_node_modules.py`), and syncs `AGENTS.md`. |
+| **`aos-vibecode-update`** | `skills/aos-vibecode-update/SKILL.md` | Updates the plugin, runs on-demand `git fetch --prune` + merged branch cleanup + stale unmerged branch reporting (`scripts/check_stale_branches.py`), safe `node_modules` cleanup (`scripts/clean_node_modules.py`), and syncs `AGENTS.md`. |
 | **`caveman`** | `skills/caveman/SKILL.md` | Vendored (Apache-2.0, local/zero-telemetry) terse response voice with explicit guardrail exemptions. |
 | **`caveman-compress`** | `skills/caveman-compress/SKILL.md` | Vendored (Apache-2.0, local/zero-telemetry) natural-language file compressor with explicit guardrail exemptions. |
 | **`scaffolding-templates.md`** | `references/scaffolding-templates.md` | Shared templates for README badges/footer, Node `package.json`, and `[DD.MM.YYYY]` ADRs. |
