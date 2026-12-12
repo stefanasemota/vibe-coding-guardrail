@@ -4,6 +4,13 @@ All notable changes to **Vibe Coding Guardrail** are documented in this file. Da
 
 ---
 
+## [2.2.0] - 12.12.2026
+
+### Added
+- **Next.js & Firebase Build Cache Cleanup (`aos-vibecode-update`):**
+  - Extended `skills/aos-vibecode-update/scripts/clean_node_modules.py` with `--targets {all,node_modules,caches}` (default `all`) to safely scan and clean `.next` (anchored by sibling `package.json`) and `.firebase` / `.firebase/*/functions/.next` (anchored by sibling `firebase.json`) build artifacts alongside `node_modules`.
+  - Added `firebase` to active dev/emulator process detection and lockfile-aware Next.js rebuild commands (`pnpm build`, `yarn build`, `bun run build`, `npm run build`, and `firebase deploy (rebuilt automatically)`).
+
 ## [2.1.0] - 12.12.2026
 
 ### Added
