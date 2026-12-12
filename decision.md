@@ -4,6 +4,12 @@ Reverse-chronological ledger (newest at top, oldest at bottom) of all architectu
 
 ---
 
+### [12.12.2026] - Add On-Demand `node_modules` Cleanup Step to `aos-vibecode-update`
+- **Origin:** Human Request
+- **Context:** JavaScript/TypeScript repositories and monorepo workspaces accumulate large `node_modules` directories across projects, but ad-hoc deletion risks following symlinks, deleting non-package directories, interrupting active dev servers, or running unattended in `advisory` mode.
+- **Decision:** Added Section 3 (`On-Demand node_modules Cleanup`) to `skills/aos-vibecode-update/SKILL.md` backed by a zero-dependency Python helper (`skills/aos-vibecode-update/scripts/clean_node_modules.py`). The helper scans single repositories (root + workspace subdirs, pruning nested `node_modules/**/node_modules`) and multi-repo parent folders, enforces real-directory + sibling `package.json` checks, warns on active JS/TS dev processes, stays strictly dry-run in `--advisory` mode or without explicit human confirmation (defaulting to No), and prints total space freed plus lockfile-specific restore commands (`npm ci`, `pnpm install`, `yarn install`, `bun install`). Synced `README.md`, `Architecture.md`, and added unit tests in `tests/test_guardrail.py`.
+- **Impact:** `skills/aos-vibecode-update/SKILL.md`, `skills/aos-vibecode-update/scripts/clean_node_modules.py`, `README.md`, `Architecture.md`, `tests/test_guardrail.py`, `decision.md`.
+
 ### [06.12.2026] - Enforce Deterministic ADR Writes in `Stop` Hook (`hooks/adr_check.py`)
 - **Origin:** Human Request
 - **Context:** Agents exited the 3-Stage Loop twice without prepending an ADR to `decision.md`. An inversion audit found two root causes: `hooks/adr_check.py` short-circuited to `allow` whenever `decision.md` was unmodified in `git status --porcelain` (blind to untouched `decision.md`, committed branch changes, and whitespace-only edits), and `skills/vibe-coder/SKILL.md` was missing Stage 3 step 2 after v2.0 compression.

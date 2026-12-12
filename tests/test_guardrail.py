@@ -18,11 +18,14 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HOOKS_DIR = REPO_ROOT / "hooks"
-if str(HOOKS_DIR) not in sys.path:
-    sys.path.insert(0, str(HOOKS_DIR))
+UPDATE_SCRIPTS_DIR = REPO_ROOT / "skills" / "aos-vibecode-update" / "scripts"
+for _path in (HOOKS_DIR, UPDATE_SCRIPTS_DIR):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 import adr_check  # noqa: E402
 import branch_guard  # noqa: E402
+import clean_node_modules  # noqa: E402
 import session_start  # noqa: E402
 
 ALLOWED_PLUGIN_FIELDS = frozenset(
@@ -554,6 +557,129 @@ class TestAdrCheckHook(unittest.TestCase):
                 adr_check.evaluate_stop({"cwd": str(repo), "continuationActive": False})["decision"],
                 "allow",
             )
+
+
+class TestCleanNodeModules(unittest.TestCase):
+    """Tests for skills/aos-vibecode-update/scripts/clean_node_modules.py."""
+
+    def test_single_repo_workspace_symlink_nested_and_orphan_filtering(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp), default_branch="main")
+            # Root package + nested node_modules inside it (must not double-count nested)
+            (repo / "package.json").write_text('{"name":"root"}\n', encoding="utf-8")
+            (repo / "package-lock.json").write_text("{}\n", encoding="utf-8")
+            nested = repo / "node_modules" / "pkg" / "node_modules"
+            nested.mkdir(parents=True)
+            (repo / "node_modules" / "pkg" / "package.json").write_text("{}\n", encoding="utf-8")
+            (nested / "index.js").write_text("x" * 2048, encoding="utf-8")
+
+            # Workspace subdirectory with pnpm-lock.yaml
+            fn_dir = repo / "functions"
+            (fn_dir / "node_modules").mkdir(parents=True)
+            (fn_dir / "package.json").write_text('{"name":"fn"}\n', encoding="utf-8")
+            (fn_dir / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+            (fn_dir / "node_modules" / "a.js").write_text("y" * 1024, encoding="utf-8")
+
+            # Orphan node_modules without sibling package.json -> ignored
+            (repo / "orphan" / "node_modules").mkdir(parents=True)
+
+            # Symlinked node_modules -> ignored
+            real_target = Path(tmp) / "external_nm"
+            real_target.mkdir()
+            sym_pkg = repo / "symlinked"
+            sym_pkg.mkdir()
+            (sym_pkg / "package.json").write_text('{"name":"sym"}\n', encoding="utf-8")
+            os.symlink(real_target, sym_pkg / "node_modules")
+
+            entries = clean_node_modules.scan_node_modules(repo, check_processes=False)
+            rel_paths = [str(e.path.relative_to(repo.resolve())) for e in entries]
+            self.assertEqual(rel_paths, ["node_modules", "functions/node_modules"])
+            cmds = {str(e.path.relative_to(repo.resolve())): e.restore_cmd for e in entries}
+            self.assertEqual(cmds["node_modules"], "npm ci")
+            self.assertEqual(cmds["functions/node_modules"], "pnpm install")
+
+    def test_multi_repo_lockfiles_advisory_and_confirmed_delete(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp) / "Developer"
+            parent.mkdir()
+
+            for name, lockfile, expected_cmd in (
+                ("repo-yarn", "yarn.lock", "yarn install"),
+                ("repo-bun", "bun.lock", "bun install"),
+            ):
+                r = parent / name
+                r.mkdir()
+                _git(r, "init", "-b", "main")
+                (r / "package.json").write_text(f'{{"name":"{name}"}}\n', encoding="utf-8")
+                (r / lockfile).write_text("# lock\n", encoding="utf-8")
+                (r / "node_modules").mkdir()
+                (r / "node_modules" / "bundle.js").write_text("z" * 4096, encoding="utf-8")
+
+            # Advisory mode must never delete even when --delete is passed
+            script = UPDATE_SCRIPTS_DIR / "clean_node_modules.py"
+            adv = subprocess.run(
+                [sys.executable, str(script), str(parent), "--advisory", "--delete", "--yes"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=True,
+            )
+            self.assertIn("repo-yarn", adv.stdout)
+            self.assertIn("repo-bun", adv.stdout)
+            self.assertIn("yarn install", adv.stdout)
+            self.assertIn("bun install", adv.stdout)
+            self.assertTrue((parent / "repo-yarn" / "node_modules").is_dir())
+            self.assertTrue((parent / "repo-bun" / "node_modules").is_dir())
+
+            # Confirmed delete frees space and prints restore commands
+            dele = subprocess.run(
+                [sys.executable, str(script), str(parent), "--delete", "--yes"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                check=True,
+            )
+            self.assertIn("Freed", dele.stdout)
+            self.assertIn("yarn install", dele.stdout)
+            self.assertIn("bun install", dele.stdout)
+            self.assertFalse((parent / "repo-yarn" / "node_modules").exists())
+            self.assertFalse((parent / "repo-bun" / "node_modules").exists())
+
+    def test_delete_skips_active_dev_process_unless_forced(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp), default_branch="main")
+            (repo / "package.json").write_text('{"name":"active"}\n', encoding="utf-8")
+            nm = repo / "node_modules"
+            nm.mkdir()
+            entry = clean_node_modules.NodeModulesEntry(
+                repo="repo",
+                path=nm,
+                size_bytes=128,
+                mtime=nm.lstat().st_mtime,
+                restore_cmd="npm ci",
+                active_pids=("99999",),
+            )
+            deleted, skipped = clean_node_modules.delete_entries([entry], force=False)
+            self.assertEqual(deleted, [])
+            self.assertEqual(len(skipped), 1)
+            self.assertIn("99999", skipped[0][1])
+            self.assertTrue(nm.is_dir())
+
+    def test_update_skill_documents_node_modules_cleanup_guardrails(self) -> None:
+        skill_text = (REPO_ROOT / "skills" / "aos-vibecode-update" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        for token in (
+            "clean_node_modules.py",
+            "package.json",
+            "symlinks",
+            "--advisory",
+            "npm ci",
+            "pnpm install",
+            "yarn install",
+            "bun install",
+        ):
+            self.assertIn(token, skill_text, f"aos-vibecode-update/SKILL.md missing '{token}'")
 
 
 if __name__ == "__main__":
