@@ -1,6 +1,6 @@
 ---
 name: aos-vibecode-update
-description: Updates the Vibe Coding Guardrail Antigravity plugin, runs on-demand Git branch pruning, obsolete merged branch cleanup, and safe node_modules cleanup, and syncs AGENTS.md across the current project or all git repositories in a parent folder. Use when the user runs /aos-vibecode-update, asks to update vibe-coder, wants to clean up merged branches, or wants to clean node_modules.
+description: Updates the Vibe Coding Guardrail Antigravity plugin, runs on-demand Git branch pruning, obsolete merged branch cleanup, stale unmerged branch reporting, and safe node_modules / Next.js (.next) / Firebase (.firebase) build cache cleanup, and syncs AGENTS.md across the current project or all git repositories in a parent folder. Use when the user runs /aos-vibecode-update, asks to update vibe-coder, wants to clean up merged branches, or wants to clean node_modules or build caches.
 ---
 
 # `aos-vibecode-update` — Plugin Updater & On-Demand Workspace Hygiene
@@ -33,22 +33,23 @@ Remote network operations and branch deletions live here (never at `SessionStart
 
 ---
 
-## 3. On-Demand `node_modules` Cleanup
+## 3. On-Demand `node_modules` & Build Cache Cleanup (`.next`, `.firebase`)
 Reclaim disk space safely using the bundled zero-dependency helper (`scripts/clean_node_modules.py`):
 
 1. **Scan (Dry-Run First):**
-   - **Single project:** Scans the repository root and workspace subdirectories (e.g., `functions/node_modules`), skipping nested `node_modules/**/node_modules`.
-   - **Parent folder of multiple git repos (e.g., `~/Developer`):** Automatically detects child git repositories (or pass `--multi`) and reports `node_modules` per repo with size and last-modified date/age.
+   - **Single project:** Scans the repository root and workspace subdirectories (e.g., `functions/node_modules`, `.next`, `.firebase`, `.firebase/*/functions/.next`), skipping nested `node_modules/**/node_modules` and double-counted `.firebase` children when anchored by `firebase.json`.
+   - **Parent folder of multiple git repos (e.g., `~/Developer`):** Automatically detects child git repositories (or pass `--multi`) and reports `node_modules`, `.next`, and `.firebase` caches per repo with size and last-modified date/age.
+   - Use `--targets all` (default), `--targets node_modules`, or `--targets caches` to scope what is scanned.
    ```bash
    python3 "<plugin-root>/skills/aos-vibecode-update/scripts/clean_node_modules.py" "<target-dir>"
    ```
 2. **Safety & Guardrails:**
-   - Matches **real directories only** (never follows symlinks) that have a sibling `package.json`.
-   - Checks for active dev servers/processes referencing the project path and warns clearly (skipping locked folders unless explicitly forced after stopping the process).
+   - Matches **real directories only** (never follows symlinks) with a valid sibling anchor (`package.json` for `node_modules` and `.next`; `firebase.json` for `.firebase`).
+   - Checks for active dev servers/emulators/processes referencing the project path (`node`, `next`, `vite`, `firebase`, etc.) and warns clearly (skipping locked folders unless explicitly forced after stopping the process).
    - **Unattended `advisory` mode:** Pass `--advisory`. Never delete silently — only report reclaimable size as a dry-run.
-   - **Interactive mode:** Present the matched `node_modules` path(s), size, last-modified date/age, and any active process warnings. Prompt for **explicit human confirmation** before deleting, defaulting to **No** unless the user confirms or explicitly requested cleanup (e.g., `"clean node_modules"`).
+   - **Interactive mode:** Present the matched path(s), category (`node_modules`, `.next`, `.firebase`), size, last-modified date/age, and any active process warnings. Prompt for **explicit human confirmation** before deleting, defaulting to **No** unless the user confirms or explicitly requested cleanup (e.g., `"clean node_modules and build caches"`).
 3. **Confirmed Deletion & Reclaim Summary:**
-   - Only after explicit confirmation, delete and print total disk space freed plus the exact restore command detected from the lockfile (`package-lock.json` -> `npm ci`, `pnpm-lock.yaml` -> `pnpm install`, `yarn.lock` -> `yarn install`, `bun.lockb`/`bun.lock` -> `bun install`):
+   - Only after explicit confirmation, delete and print total disk space freed plus the exact restore/rebuild command (`package-lock.json` -> `npm ci`, `pnpm-lock.yaml` -> `pnpm install`, `yarn.lock` -> `yarn install`, `bun.lockb`/`bun.lock` -> `bun install`; `.next` -> `<pm> run build`/`<pm> build`; `.firebase` -> `firebase deploy (rebuilt automatically)`):
    ```bash
    python3 "<plugin-root>/skills/aos-vibecode-update/scripts/clean_node_modules.py" "<target-dir>" --delete --yes
    ```

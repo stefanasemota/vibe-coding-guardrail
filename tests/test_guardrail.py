@@ -131,7 +131,7 @@ class TestSingleSourceOfTruth(unittest.TestCase):
         unknown_fields = set(plugin_data.keys()) - ALLOWED_PLUGIN_FIELDS
         self.assertEqual(unknown_fields, set(), f"Unknown plugin.json fields: {unknown_fields}")
         self.assertEqual(plugin_data["name"], "vibe-coding-guardrail")
-        self.assertEqual(plugin_data["version"], "2.1.0")
+        self.assertEqual(plugin_data["version"], "2.2.0")
 
         desc = plugin_data["description"]
         self.assertRegex(
@@ -674,6 +674,9 @@ class TestCleanNodeModules(unittest.TestCase):
             "clean_node_modules.py",
             "check_stale_branches.py",
             "package.json",
+            "firebase.json",
+            ".next",
+            ".firebase",
             "symlinks",
             "--advisory",
             "npm ci",
@@ -682,6 +685,53 @@ class TestCleanNodeModules(unittest.TestCase):
             "bun install",
         ):
             self.assertIn(token, skill_text, f"aos-vibecode-update/SKILL.md missing '{token}'")
+
+    def test_nextjs_and_firebase_build_caches_scan_filter_and_delete(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init_temp_repo(Path(tmp), default_branch="main")
+            (repo / "package.json").write_text('{"name":"web"}\n', encoding="utf-8")
+            (repo / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+            (repo / "firebase.json").write_text('{"hosting":{}}\n', encoding="utf-8")
+
+            # Root .next cache
+            (repo / ".next").mkdir()
+            (repo / ".next" / "BUILD_ID").write_text("abc123\n", encoding="utf-8")
+
+            # .firebase cache containing nested functions/.next (must be counted once as .firebase)
+            nested_fb_next = repo / ".firebase" / "demo-site" / "functions" / ".next"
+            nested_fb_next.mkdir(parents=True)
+            (repo / ".firebase" / "demo-site" / "functions" / "package.json").write_text(
+                '{"name":"fn"}\n', encoding="utf-8"
+            )
+            (nested_fb_next / "trace").write_text("t" * 512, encoding="utf-8")
+
+            # Orphan .next without sibling package.json -> ignored
+            (repo / "orphan" / ".next").mkdir(parents=True)
+
+            # --targets caches finds .next and .firebase (and no node_modules)
+            caches = clean_node_modules.scan_node_modules(
+                repo, check_processes=False, targets="caches"
+            )
+            by_rel = {str(e.path.relative_to(repo.resolve())): e for e in caches}
+            self.assertEqual(sorted(by_rel.keys()), [".firebase", ".next"])
+            self.assertEqual(by_rel[".next"].kind, ".next")
+            self.assertEqual(by_rel[".next"].restore_cmd, "pnpm build")
+            self.assertEqual(by_rel[".firebase"].kind, ".firebase")
+            self.assertIn("firebase", by_rel[".firebase"].restore_cmd)
+
+            # --targets node_modules excludes build caches
+            nm_only = clean_node_modules.scan_node_modules(
+                repo, check_processes=False, targets="node_modules"
+            )
+            self.assertEqual(nm_only, [])
+
+            # Confirmed deletion removes both .next and .firebase safely
+            deleted, skipped = clean_node_modules.delete_entries(caches, force=False)
+            self.assertEqual(len(deleted), 2)
+            self.assertEqual(skipped, [])
+            self.assertFalse((repo / ".next").exists())
+            self.assertFalse((repo / ".firebase").exists())
+            self.assertTrue((repo / "orphan" / ".next").is_dir())
 
 
 class TestCheckStaleBranches(unittest.TestCase):

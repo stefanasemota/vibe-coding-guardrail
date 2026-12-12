@@ -4,6 +4,12 @@ Reverse-chronological ledger (newest at top, oldest at bottom) of all architectu
 
 ---
 
+### [12.12.2026] - Extend `aos-vibecode-update` Cleanup to Next.js (`.next`) and Firebase (`.firebase`) Build Caches
+- **Origin:** Human Request
+- **Context:** Next.js and Firebase projects accumulate large generated build caches (`.next`, `.firebase`, `.firebase/*/functions/.next`) alongside `node_modules` that consume significant disk space across repositories.
+- **Decision:** Extended `skills/aos-vibecode-update/scripts/clean_node_modules.py` with `--targets {all,node_modules,caches}` (default `all`) to safely match real `.next` directories anchored by a sibling `package.json` and real `.firebase` directories anchored by a sibling `firebase.json` (pruning `.firebase` descent when anchored to avoid double-counting nested `.firebase/*/functions/.next`, while still matching standalone `.firebase/*/functions/.next` if no root `firebase.json` is present). Added `firebase` to active-process detection, lockfile-aware Next.js rebuild commands, and synced `skills/aos-vibecode-update/SKILL.md`, `README.md`, `Architecture.md`, and `tests/test_guardrail.py`.
+- **Impact:** `skills/aos-vibecode-update/scripts/clean_node_modules.py`, `skills/aos-vibecode-update/SKILL.md`, `README.md`, `Architecture.md`, `tests/test_guardrail.py`, `decision.md`.
+
 ### [12.12.2026] - Add On-Demand `node_modules` Cleanup & Stale Unmerged Branch Reporting to `aos-vibecode-update`
 - **Origin:** Human Request
 - **Context:** JavaScript/TypeScript repositories and monorepo workspaces accumulate large `node_modules` directories across projects, while unmerged stale branches (>30 days old) accumulate silently without visibility. Ad-hoc deletion risks following symlinks, deleting non-package directories, interrupting active dev servers, or losing unmerged work.
