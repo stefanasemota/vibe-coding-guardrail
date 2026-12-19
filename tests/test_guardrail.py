@@ -131,7 +131,7 @@ class TestSingleSourceOfTruth(unittest.TestCase):
         unknown_fields = set(plugin_data.keys()) - ALLOWED_PLUGIN_FIELDS
         self.assertEqual(unknown_fields, set(), f"Unknown plugin.json fields: {unknown_fields}")
         self.assertEqual(plugin_data["name"], "vibe-coding-guardrail")
-        self.assertEqual(plugin_data["version"], "2.2.1")
+        self.assertEqual(plugin_data["version"], "2.3.0")
 
         desc = plugin_data["description"]
         self.assertRegex(
@@ -257,6 +257,28 @@ class TestSingleSourceOfTruth(unittest.TestCase):
                 self.assertIn(token, skill_text, f"skills/{skill_name}/SKILL.md missing exemption: {token}")
             self.assertNotIn("python3 -m scripts", skill_text)
             self.assertNotIn("scripts/compress.py", skill_text)
+
+    def test_security_audit_skill_covers_aof_and_cve_checks(self) -> None:
+        skill_text = (
+            REPO_ROOT / "skills" / "aos-check-for-security-issues" / "SKILL.md"
+        ).read_text(encoding="utf-8")
+        required_tokens = (
+            "npm audit",
+            "pip-audit",
+            "osv-scanner",
+            "dependabot.yml",
+            "rate limiting",
+            "CORS",
+            "MFA",
+            "Content-Security-Policy",
+            "hooks.json",
+        )
+        for token in required_tokens:
+            self.assertIn(
+                token,
+                skill_text,
+                f"aos-check-for-security-issues/SKILL.md missing required check: {token}",
+            )
 
 
 class TestSessionStartHook(unittest.TestCase):

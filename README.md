@@ -1,6 +1,6 @@
 # 🛡️ Vibe Coding Guardrail (`vibe-coder`)
 
-[![Version](https://img.shields.io/badge/version-2.2.1-blue.svg)](https://github.com/stefanasemota/vibe-coding-guardrail)
+[![Version](https://img.shields.io/badge/version-2.3.0-blue.svg)](https://github.com/stefanasemota/vibe-coding-guardrail)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)](https://github.com/stefanasemota/vibe-coding-guardrail)
 [![Python](https://img.shields.io/badge/Python-3.9%2B%20stdlib--only-3776AB?logo=python&logoColor=white)]()
@@ -54,7 +54,7 @@ See [`Architecture.md`](Architecture.md) for the full v2.0 diagram and repositor
    ```text
    Run aos-verify: validate lint rules, types, unit tests, and build.
    ```
-4. **`aos-check-for-security-issues`** — Defensive security sweep (secrets, `.gitignore`, boundaries, CVEs):
+4. **`aos-check-for-security-issues`** — Defensive security sweep (secrets, `.gitignore`, boundaries, internet-facing attack surface, auth/rate limiting, least privilege, PII/headers, and free native/OSS CVE audits):
    ```text
    Run aos-check-for-security-issues: scan staged changes and dependencies for secrets or vulnerabilities.
    ```
