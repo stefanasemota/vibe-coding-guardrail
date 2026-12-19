@@ -54,7 +54,7 @@ See [`Architecture.md`](Architecture.md) for the full v2.0 diagram and repositor
    ```text
    Run aos-verify: validate lint rules, types, unit tests, and build.
    ```
-4. **`aos-check-for-security-issues`** — Defensive security sweep (secrets, `.gitignore`, boundaries, CVEs):
+4. **`aos-check-for-security-issues`** — Defensive security sweep (secrets, `.gitignore`, boundaries, internet-facing attack surface, auth/rate limiting, least privilege, PII/headers, and free native/OSS CVE audits):
    ```text
    Run aos-check-for-security-issues: scan staged changes and dependencies for secrets or vulnerabilities.
    ```
