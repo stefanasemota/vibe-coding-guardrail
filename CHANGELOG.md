@@ -4,6 +4,13 @@ All notable changes to **Vibe Coding Guardrail** are documented in this file. Da
 
 ---
 
+## [2.3.0] - 19.12.2026
+
+### Added
+- **AOF & CVE Hardening (`aos-check-for-security-issues`):**
+  - Populated the Dependency, CVE & Automated Patch Governance Audit section with 100% free, native, and open-source checks (`npm audit`, `pnpm audit`, `yarn audit`, `pip-audit`, `govulncheck`, `cargo audit`, `bundle-audit`, optional `osv-scanner`/`trivy`), automated patch-pipeline verification (`.github/dependabot.yml` / `renovate.json`), and hook/script governance.
+  - Added checks for internet-facing attack surface (exposed routes, wildcard CORS, MFA/Passkey hardening, rate limiting & automated-attack resilience), cloud/container/CI least privilege, PII/security header hygiene (`CSP`, `HSTS`), and severity-grouped reporting.
+
 ## [2.2.1] - 12.12.2026
 
 ### Fixed
